@@ -26,15 +26,15 @@ SELECT trace_id, span_type, span_operation, parameters, lvl FROM peek_ordered_sp
              trace_id             |    span_type     |  span_operation   |                       parameters                        | lvl 
 ----------------------------------+------------------+-------------------+---------------------------------------------------------+-----
  00000000000000000000000000000002 | TransactionBlock | TransactionBlock  |                                                         |   0
- 00000000000000000000000000000002 | Select query     | select $2         | {1,$1}                                                  |   1
+ 00000000000000000000000000000002 | Select query     | select $1         | {1,$1}                                                  |   1
  00000000000000000000000000000002 | Planner          | Planner           |                                                         |   2
  00000000000000000000000000000002 | ExecutorRun      | ExecutorRun       |                                                         |   2
  00000000000000000000000000000002 | Result           | Result            |                                                         |   3
- 00000000000000000000000000000003 | Select query     | select $3, $4     | {1,2,$1,$2}                                             |   1
+ 00000000000000000000000000000003 | Select query     | select $1, $2     | {1,2,$1,$2}                                             |   1
  00000000000000000000000000000003 | Planner          | Planner           |                                                         |   2
  00000000000000000000000000000003 | ExecutorRun      | ExecutorRun       |                                                         |   2
  00000000000000000000000000000003 | Result           | Result            |                                                         |   3
- 00000000000000000000000000000004 | Select query     | select $4, $5, $6 | {1,2,3,"select $2","select $3, $4","select $4, $5, $6"} |   1
+ 00000000000000000000000000000004 | Select query     | select $1, $2, $3 | {1,2,3,"select $1","select $1, $2","select $1, $2, $3"} |   1
  00000000000000000000000000000004 | Planner          | Planner           |                                                         |   2
  00000000000000000000000000000004 | ExecutorRun      | ExecutorRun       |                                                         |   2
  00000000000000000000000000000004 | Result           | Result            |                                                         |   3
@@ -71,15 +71,15 @@ SELECT trace_id, span_type, span_operation, parameters, lvl FROM peek_ordered_sp
  00000000000000000000000000000005 | TransactionBlock | TransactionBlock  |                                            |   0
  00000000000000000000000000000005 | Utility query    | BEGIN;            |                                            |   1
  00000000000000000000000000000005 | ProcessUtility   | ProcessUtility    |                                            |   2
- 00000000000000000000000000000005 | Select query     | select $2         | {1,$1}                                     |   1
+ 00000000000000000000000000000005 | Select query     | select $1         | {1,$1}                                     |   1
  00000000000000000000000000000005 | Planner          | Planner           |                                            |   2
  00000000000000000000000000000005 | ExecutorRun      | ExecutorRun       |                                            |   2
  00000000000000000000000000000005 | Result           | Result            |                                            |   3
- 00000000000000000000000000000005 | Select query     | select $3, $4     | {1,2,$1,$2}                                |   1
+ 00000000000000000000000000000005 | Select query     | select $1, $2     | {1,2,$1,$2}                                |   1
  00000000000000000000000000000005 | Planner          | Planner           |                                            |   2
  00000000000000000000000000000005 | ExecutorRun      | ExecutorRun       |                                            |   2
  00000000000000000000000000000005 | Result           | Result            |                                            |   3
- 00000000000000000000000000000005 | Select query     | select $4, $5, $6 | {1,2,3,BEGIN;,"select $2","select $3, $4"} |   1
+ 00000000000000000000000000000005 | Select query     | select $1, $2, $3 | {1,2,3,BEGIN;,"select $1","select $1, $2"} |   1
  00000000000000000000000000000005 | Planner          | Planner           |                                            |   2
  00000000000000000000000000000005 | ExecutorRun      | ExecutorRun       |                                            |   2
  00000000000000000000000000000005 | Result           | Result            |                                            |   3

@@ -165,8 +165,8 @@ SELECT span_type, span_operation, lvl FROM peek_ordered_spans;
  Insert            | Insert on test_modifications                         |   3
  Result            | Result                                               |   4
  Utility query     | END;                                                 |   1
- TransactionCommit | TransactionCommit                                    |   1
  ProcessUtility    | ProcessUtility                                       |   2
+ TransactionCommit | TransactionCommit                                    |   1
 (11 rows)
 
 SELECT span_id AS span_tx_block,

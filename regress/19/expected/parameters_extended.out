@@ -9,7 +9,7 @@ SET pg_tracing.max_parameter_size=1;
 SELECT span_operation, parameters, lvl from peek_ordered_spans where trace_id='00000000000000000000000000000001';
   span_operation   |          parameters           | lvl 
 -------------------+-------------------------------+-----
- select $4, $5, $6 | {"select $4, $5, $6",...,...} |   0
+ select $1, $2, $3 | {"select $1, $2, $3",...,...} |   0
  Planner           |                               |   1
  ExecutorRun       |                               |   1
  Result            |                               |   2
@@ -25,7 +25,7 @@ SET pg_tracing.max_parameter_size=2;
 SELECT span_operation, parameters, lvl from peek_ordered_spans where trace_id='00000000000000000000000000000002';
   span_operation   |      parameters       | lvl 
 -------------------+-----------------------+-----
- select $4, $5, $6 | {"rate = $1",...,...} |   0
+ select $1, $2, $3 | {"rate = $1",...,...} |   0
  Planner           |                       |   1
  ExecutorRun       |                       |   1
  Result            |                       |   2
@@ -41,7 +41,7 @@ SET pg_tracing.max_parameter_size=3;
 SELECT span_operation, parameters, lvl from peek_ordered_spans where trace_id='00000000000000000000000000000003';
   span_operation   |     parameters     | lvl 
 -------------------+--------------------+-----
- select $4, $5, $6 | {"e = $1",...,...} |   0
+ select $1, $2, $3 | {"e = $1",...,...} |   0
  Planner           |                    |   1
  ExecutorRun       |                    |   1
  Result            |                    |   2

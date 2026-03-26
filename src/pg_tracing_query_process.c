@@ -218,30 +218,23 @@ comp_location(const void *a, const void *b)
  * bit-strings, single-quoted strings and dollar-quoted strings.  This is
  * accomplished by using the public API for the core scanner.
  *
- * It is the caller's job to ensure that the string is a valid SQL statement
- * with constants at the indicated locations.  Since in practice the string
- * has already been parsed, and the locations that the caller provides will
- * have originated from within the authoritative parser, this should not be
- * a problem.
- *
  * Duplicate constant pointers are possible, and will have their lengths
  * marked as '-1', so that they are later ignored.  (Actually, we assume the
  * lengths were initialized as -1 to start with, and don't change them here.)
  *
  * If query_loc > 0, then "query" has been advanced by that much compared to
  * the original string start, so we need to translate the provided locations
- * to compensate.  (This lets us avoid re-scanning statements before the one
- * of interest, so it's worth doing.)
+ * to compensate.
  *
  * N.B. There is an assumption that a '-' character at a Const location begins
  * a negative numeric constant.  This precludes there ever being another
  * reason for a constant to start with a '-'.
  */
 static void
-fill_in_constant_lengths(const JumbleState *jstate, const char *query,
-						 int query_loc, int *sub_query_loc)
+fill_in_constant_lengths_locs(LocationLen *locs, int locs_count,
+							  const char *query, int query_loc,
+							  int *sub_query_loc)
 {
-	LocationLen *locs;
 	core_yyscan_t yyscanner;
 	core_yy_extra_type yyextra;
 	core_YYSTYPE yylval;
@@ -253,10 +246,8 @@ fill_in_constant_lengths(const JumbleState *jstate, const char *query,
 	 * Sort the records by location so that we can process them in order while
 	 * scanning the query text.
 	 */
-	if (jstate->clocations_count > 1)
-		qsort(jstate->clocations, jstate->clocations_count,
-			  sizeof(LocationLen), comp_location);
-	locs = jstate->clocations;
+	if (locs_count > 1)
+		qsort(locs, locs_count, sizeof(LocationLen), comp_location);
 
 	/* initialize the flex scanner --- should match raw_parser() */
 	yyscanner = scanner_init(query,
@@ -270,7 +261,7 @@ fill_in_constant_lengths(const JumbleState *jstate, const char *query,
 #endif
 
 	/* Search for each constant, in sequence */
-	for (i = 0; i < jstate->clocations_count; i++)
+	for (i = 0; i < locs_count; i++)
 	{
 		int			loc = locs[i].location;
 		int			tok;
@@ -339,6 +330,74 @@ fill_in_constant_lengths(const JumbleState *jstate, const char *query,
 	scanner_finish(yyscanner);
 }
 
+#if (PG_VERSION_NUM < 190000)
+/* Convenience wrapper for pre-PG19 code that passes jstate directly */
+static void
+fill_in_constant_lengths(const JumbleState *jstate, const char *query,
+						 int query_loc, int *sub_query_loc)
+{
+	fill_in_constant_lengths_locs(jstate->clocations, jstate->clocations_count,
+								  query, query_loc, sub_query_loc);
+}
+#endif
+
+#if (PG_VERSION_NUM >= 190000)
+/*
+ * Normalise query using core's GenerateNormalizedQuery and extract parameters.
+ */
+const char *
+normalise_query_parameters(const SpanContext * span_context, Span * span,
+						   int *query_len_p)
+{
+	const char *sub_query;
+	int			query_loc = span_context->query->stmt_location;
+	int			query_len = span_context->query->stmt_len;
+	const JumbleState *jstate = span_context->jstate;
+	char	   *norm_query;
+	bool		extract_parameters = span_context->max_parameter_size > 0;
+
+	sub_query = CleanQuerytext(span_context->query_text, &query_loc, &query_len);
+	if (query_len == 0)
+		return "";
+
+	/* Use core's GenerateNormalizedQuery for normalization */
+	norm_query = GenerateNormalizedQuery(jstate, sub_query, query_loc, &query_len);
+
+	/* Extract parameter values if needed */
+	if (extract_parameters)
+	{
+		LocationLen *locs;
+		int			sub_query_loc = -1;
+
+		span->parameter_offset = span_context->parameters_buffer->len;
+
+		/* Make a working copy of constant locations and fill in lengths */
+		locs = palloc(jstate->clocations_count * sizeof(LocationLen));
+		memcpy(locs, jstate->clocations, jstate->clocations_count * sizeof(LocationLen));
+
+		fill_in_constant_lengths_locs(locs, jstate->clocations_count,
+									  sub_query, query_loc, &sub_query_loc);
+
+		for (int i = 0; i < jstate->clocations_count; i++)
+		{
+			int			off = locs[i].location - query_loc;
+			int			tok_len = locs[i].length;
+
+			if (tok_len < 0)
+				continue;
+
+			if (append_str_to_parameters_buffer(sub_query + off, tok_len, true) == 0)
+				span->num_truncated_parameters++;
+			else
+				span->num_parameters++;
+		}
+		pfree(locs);
+	}
+
+	*query_len_p = query_len;
+	return norm_query;
+}
+#else
 /*
  * Normalise query: Comments are removed, Constants are replaced by $x, all tokens
  * are separated by a single space.
@@ -458,6 +517,7 @@ normalise_query_parameters(const SpanContext * span_context, Span * span,
 	*query_len_p = n_quer_loc;
 	return norm_query;
 }
+#endif
 
 /*
  * Normalise query: tokens will be separated by a single space

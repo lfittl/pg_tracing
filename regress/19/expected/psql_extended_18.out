@@ -9,8 +9,8 @@
 SELECT trace_id, span_type, span_operation, parameters, lvl FROM peek_ordered_spans;
              trace_id             |  span_type   | span_operation | parameters | lvl 
 ----------------------------------+--------------+----------------+------------+-----
- 00000000000000000000000000000001 | Select query | SELECT $3, $4  | {$1,$2}    |   0
- 00000000000000000000000000000001 | Select query | SELECT $3, $4  | {1,2}      |   0
+ 00000000000000000000000000000001 | Select query | SELECT $1, $2  | {$1,$2}    |   0
+ 00000000000000000000000000000001 | Select query | SELECT $1, $2  | {1,2}      |   0
  00000000000000000000000000000001 | Planner      | Planner        |            |   1
  00000000000000000000000000000001 | ExecutorRun  | ExecutorRun    |            |   1
  00000000000000000000000000000001 | Result       | Result         |            |   2
