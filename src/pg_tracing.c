@@ -259,12 +259,22 @@ static ExecutorFinish_hook_type prev_ExecutorFinish = NULL;
 static ExecutorEnd_hook_type prev_ExecutorEnd = NULL;
 static ProcessUtility_hook_type prev_ProcessUtility = NULL;
 
+#if (PG_VERSION_NUM >= 190000)
+static void pg_tracing_post_parse_analyze(ParseState *pstate, Query *query,
+										  const JumbleState *jstate);
+static PlannedStmt *pg_tracing_planner_hook(Query *query,
+											const char *query_string,
+											int cursorOptions,
+											ParamListInfo params,
+											ExplainState *es);
+#else
 static void pg_tracing_post_parse_analyze(ParseState *pstate, Query *query,
 										  JumbleState *jstate);
 static PlannedStmt *pg_tracing_planner_hook(Query *query,
 											const char *query_string,
 											int cursorOptions,
 											ParamListInfo params);
+#endif
 static void pg_tracing_ExecutorStart(QueryDesc *queryDesc, int eflags);
 #if (PG_VERSION_NUM < 180000)
 static void pg_tracing_ExecutorRun(QueryDesc *queryDesc,
@@ -914,7 +924,7 @@ command_type_to_span_type(CmdType cmd_type)
 }
 
 static void
-update_latest_lxid()
+update_latest_lxid(void)
 {
 #if PG_VERSION_NUM >= 170000
 	latest_lxid = MyProc->vxid.lxid;
@@ -924,7 +934,7 @@ update_latest_lxid()
 }
 
 static bool
-is_new_lxid()
+is_new_lxid(void)
 {
 #if PG_VERSION_NUM >= 170000
 	return MyProc->vxid.lxid != latest_lxid;
@@ -1060,7 +1070,7 @@ process_query_desc(const Traceparent * traceparent, const QueryDesc *queryDesc,
 {
 	NodeCounters *node_counters = &peek_active_span()->node_counters;
 
-	if (!queryDesc->totaltime->running && queryDesc->totaltime->total == 0)
+	if (!queryDesc->totaltime->running && INSTR_TIME_IS_ZERO(queryDesc->totaltime->total))
 		return;
 
 	/* Process total counters */
@@ -1595,7 +1605,11 @@ start_tx_block_span(const Node *utilityStmt, SpanContext * span_context, HookTyp
  * If query is sampled, start the top span
  */
 static void
+#if (PG_VERSION_NUM >= 190000)
+pg_tracing_post_parse_analyze(ParseState *pstate, Query *query, const JumbleState *jstate)
+#else
 pg_tracing_post_parse_analyze(ParseState *pstate, Query *query, JumbleState *jstate)
+#endif
 {
 	bool		new_lxid = is_new_lxid();
 	bool		is_root_level = nested_level == 0;
@@ -1673,8 +1687,13 @@ pg_tracing_post_parse_analyze(ParseState *pstate, Query *query, JumbleState *jst
  * start the top span if not already started.
  */
 static PlannedStmt *
+#if (PG_VERSION_NUM >= 190000)
+pg_tracing_planner_hook(Query *query, const char *query_string, int cursorOptions,
+						ParamListInfo params, ExplainState *es)
+#else
 pg_tracing_planner_hook(Query *query, const char *query_string, int cursorOptions,
 						ParamListInfo params)
+#endif
 {
 	SpanContext span_context;
 	PlannedStmt *result;
@@ -1700,11 +1719,21 @@ pg_tracing_planner_hook(Query *query, const char *query_string, int cursorOption
 	{
 		/* No sampling */
 		if (prev_planner_hook)
+#if (PG_VERSION_NUM >= 190000)
+			result = prev_planner_hook(query, query_string, cursorOptions,
+									   params, es);
+#else
 			result = prev_planner_hook(query, query_string, cursorOptions,
 									   params);
+#endif
 		else
+#if (PG_VERSION_NUM >= 190000)
+			result = standard_planner(query, query_string, cursorOptions,
+									  params, NULL);
+#else
 			result = standard_planner(query, query_string, cursorOptions,
 									  params);
+#endif
 		return result;
 	}
 
@@ -1721,9 +1750,17 @@ pg_tracing_planner_hook(Query *query, const char *query_string, int cursorOption
 	PG_TRY();
 	{
 		if (prev_planner_hook)
+#if (PG_VERSION_NUM >= 190000)
+			result = prev_planner_hook(query, query_string, cursorOptions, params, es);
+#else
 			result = prev_planner_hook(query, query_string, cursorOptions, params);
+#endif
 		else
+#if (PG_VERSION_NUM >= 190000)
+			result = standard_planner(query, query_string, cursorOptions, params, NULL);
+#else
 			result = standard_planner(query, query_string, cursorOptions, params);
+#endif
 	}
 	PG_CATCH();
 	{

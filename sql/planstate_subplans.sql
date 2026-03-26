@@ -10,7 +10,7 @@ SELECT span_operation, deparse_info, parameters, lvl from peek_ordered_spans whe
 -- +----------------------------------------------------------+
 -- | A: Merge on m                                            |
 -- ++---------------------------------------------------------+
---  | B: Hash Right Join                                |
+--  | B: Join                                             |
 --  +---------------------------------------------------+
 --                              +-------------+
 --                              | F: CTE init |
@@ -30,16 +30,12 @@ SELECT span_id AS span_a_id,
         get_epoch(span_end) as span_a_end
 		from pg_tracing_peek_spans
         where trace_id='00000000000000000000000000000001' AND span_operation='Merge on m' \gset
-SELECT span_id AS span_b_id,
-        get_epoch(span_start) as span_b_start,
-        get_epoch(span_end) as span_b_end
-		from pg_tracing_peek_spans
-        where parent_id =:'span_a_id' and span_operation='Hash Right Join' \gset
+-- C: InitPlan span (not the CTE one)
 SELECT span_id AS span_c_id,
         get_epoch(span_start) as span_c_start,
         get_epoch(span_end) as span_c_end
 		from pg_tracing_peek_spans
-        where parent_id =:'span_a_id' and span_operation LIKE 'InitPlan 2%' \gset
+        where parent_id =:'span_a_id' and span_type='InitPlan' and span_operation NOT LIKE '%cte_init%' \gset
 SELECT span_id AS span_d_id,
         get_epoch(span_start) as span_d_start,
         get_epoch(span_end) as span_d_end
@@ -50,11 +46,12 @@ SELECT span_id AS span_e_id,
         get_epoch(span_end) as span_e_end
 		from pg_tracing_peek_spans
         where parent_id =:'span_d_id' and span_operation='CTEScan on cte_init' \gset
+-- F: CTE init plan span
 SELECT span_id AS span_f_id,
         get_epoch(span_start) as span_f_start,
         get_epoch(span_end) as span_f_end
 		from pg_tracing_peek_spans
-        where parent_id =:'span_a_id' and span_operation='CTE cte_init' \gset
+        where parent_id =:'span_a_id' and span_type='InitPlan' and span_operation LIKE '%cte_init%' \gset
 SELECT span_id AS span_g_id,
         get_epoch(span_start) as span_g_start,
         get_epoch(span_end) as span_g_end
@@ -75,11 +72,11 @@ MERGE INTO m USING (select 1 k, 'merge source SubPlan' v offset 0) o ON m.k=o.k
 WHEN MATCHED THEN UPDATE SET v = (SELECT b || ' merge update' FROM cte_basic WHERE cte_basic.a = m.k LIMIT 1)
 WHEN NOT MATCHED THEN INSERT VALUES(o.k, o.v);
 
--- Check generated spans for init plan
+-- Check generated spans for subplan
 -- +---------------------------------------------------------------+
 -- | A: Merge on m                                                 |
 -- ++--------------------+-----------------------------------------+
---  | B: Hash Right Join |
+--  | B: Join            |
 --  +--------------------+
 --                                      +-------------+
 --                                      | F: CTE basic|
@@ -87,7 +84,7 @@ WHEN NOT MATCHED THEN INSERT VALUES(o.k, o.v);
 --                                      | G: Result   |
 --                                      +-------------+
 --                          +--------------------------------------+
---                          | C: Subplan 2                         |
+--                          | C: Subplan                           |
 --                          +------------------------------+-------+
 --                          | D: Limit                     |
 --                          +----+-------------------------+
@@ -99,16 +96,12 @@ SELECT span_id AS span_a_id,
         get_epoch(span_end) as span_a_end
 		from pg_tracing_peek_spans
         where trace_id='00000000000000000000000000000002' AND span_operation='Merge on m' \gset
-SELECT span_id AS span_b_id,
-        get_epoch(span_start) as span_b_start,
-        get_epoch(span_end) as span_b_end
-		from pg_tracing_peek_spans
-        where parent_id =:'span_a_id' and span_operation='Hash Right Join' \gset
+-- C: SubPlan span (not the CTE one)
 SELECT span_id AS span_c_id,
         get_epoch(span_start) as span_c_start,
         get_epoch(span_end) as span_c_end
 		from pg_tracing_peek_spans
-        where parent_id =:'span_a_id' and span_operation='SubPlan 2' \gset
+        where parent_id =:'span_a_id' and span_type='SubPlan' \gset
 SELECT span_id AS span_d_id,
         get_epoch(span_start) as span_d_start,
         get_epoch(span_end) as span_d_end
@@ -119,11 +112,12 @@ SELECT span_id AS span_e_id,
         get_epoch(span_end) as span_e_end
 		from pg_tracing_peek_spans
         where parent_id =:'span_d_id' and span_operation='CTEScan on cte_basic' \gset
+-- F: CTE basic init plan span
 SELECT span_id AS span_f_id,
         get_epoch(span_start) as span_f_start,
         get_epoch(span_end) as span_f_end
 		from pg_tracing_peek_spans
-        where parent_id =:'span_a_id' and span_operation='CTE cte_basic' \gset
+        where parent_id =:'span_a_id' and span_type='InitPlan' and span_operation LIKE '%cte_basic%' \gset
 SELECT span_id AS span_g_id,
         get_epoch(span_start) as span_g_start,
         get_epoch(span_end) as span_g_end

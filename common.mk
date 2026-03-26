@@ -1,5 +1,5 @@
 # Supported PostgreSQL versions:
-PG_VERSIONS = 14 15 16 17 18
+PG_VERSIONS = 14 15 16 17 18 19
 
 EXTENSION  = pg_tracing
 PG_CONFIG  = pg_config

@@ -13,6 +13,7 @@
 #include "jit/jit.h"
 #include "pgstat.h"
 #include "storage/lwlock.h"
+#include "storage/s_lock.h"
 #include "version_compat.h"
 
 /*

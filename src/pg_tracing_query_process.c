@@ -264,8 +264,10 @@ fill_in_constant_lengths(const JumbleState *jstate, const char *query,
 							 &ScanKeywords,
 							 ScanKeywordTokens);
 
+#if (PG_VERSION_NUM < 190000)
 	/* we don't want to re-emit any escape string warnings */
 	yyextra.escape_string_warning = false;
+#endif
 
 	/* Search for each constant, in sequence */
 	for (i = 0; i < jstate->clocations_count; i++)

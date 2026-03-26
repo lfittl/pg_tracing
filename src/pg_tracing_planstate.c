@@ -126,17 +126,20 @@ get_span_end_from_planstate(PlanState *planstate, TimestampTz plan_start, Timest
 		 * end
 		 */
 		span_end_time = root_end;
-	else if (planstate->instrument->total == 0)
+	else if (INSTR_TIME_IS_ZERO(planstate->instrument->total))
 		span_end_time = GetCurrentTimestamp();
 	else
 	{
+#if (PG_VERSION_NUM >= 190000)
+		span_end_time = plan_start + INSTR_TIME_GET_MICROSEC(planstate->instrument->total);
+#else
 		span_end_time = plan_start + planstate->instrument->total * US_IN_S;
+#endif
 
 		/*
-		 * Since we convert from double seconds to microseconds again, we can
-		 * have a span_end_time greater to the root due to the loss of
-		 * precision for long durations. Fallback to the root end in this
-		 * case.
+		 * Since we convert to microseconds, we can have a span_end_time
+		 * greater than the root due to loss of precision for long durations.
+		 * Fallback to the root end in this case.
 		 */
 		if (span_end_time > root_end)
 			span_end_time = root_end;
@@ -377,7 +380,7 @@ create_spans_from_planstate(PlanState *planstate, planstateTraceContext * planst
 	 */
 	InstrEndLoop(planstate->instrument);
 
-	if (planstate->instrument->total == 0)
+	if (INSTR_TIME_IS_ZERO(planstate->instrument->total))
 		/* The node was never executed, ignore it */
 		return parent_start;
 
@@ -460,7 +463,7 @@ create_spans_from_planstate(PlanState *planstate, planstateTraceContext * planst
 		uint64		init_plan_span_id;
 
 		InstrEndLoop(splan->instrument);
-		if (splan->instrument->total == 0)
+		if (INSTR_TIME_IS_ZERO(splan->instrument->total))
 			continue;
 
 		/*
@@ -492,7 +495,7 @@ create_spans_from_planstate(PlanState *planstate, planstateTraceContext * planst
 		uint64		subplan_span_id;
 
 		InstrEndLoop(splan->instrument);
-		if (splan->instrument->total == 0)
+		if (INSTR_TIME_IS_ZERO(splan->instrument->total))
 			continue;
 
 		/*
@@ -553,7 +556,7 @@ create_spans_from_planstate(PlanState *planstate, planstateTraceContext * planst
 		planstateTraceContext->ancestors = list_delete_first(planstateTraceContext->ancestors);
 
 	/* If node had no duration, use the latest end of its child */
-	if (planstate->instrument->total == 0)
+	if (INSTR_TIME_IS_ZERO(planstate->instrument->total))
 		span_end = *latest_end;
 	/* For special node with children, use the last child's end */
 	if (child_end > 0)
@@ -583,7 +586,7 @@ create_span_node(PlanState *planstate, const planstateTraceContext * planstateTr
 	InstrEndLoop(planstate->instrument);
 
 	/* We only create span node on node that were executed */
-	Assert(planstate->instrument->total > 0);
+	Assert(!INSTR_TIME_IS_ZERO(planstate->instrument->total));
 
 	if (node_type == SPAN_NODE)
 		span_type = plan_to_span_type(plan);
@@ -591,7 +594,11 @@ create_span_node(PlanState *planstate, const planstateTraceContext * planstateTr
 			   query_id, span_start);
 
 	/* first tuple time */
+#if (PG_VERSION_NUM >= 190000)
+	span.startup = INSTR_TIME_GET_NANOSEC(planstate->instrument->startup);
+#else
 	span.startup = planstate->instrument->startup * NS_PER_S;
+#endif
 
 	if (node_type == SPAN_NODE)
 	{
