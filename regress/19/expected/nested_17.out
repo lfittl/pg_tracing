@@ -16,7 +16,7 @@ select span_operation, lvl FROM peek_ordered_spans where trace_id='0000000000000
  Planner                            |   1
  ExecutorRun                        |   1
  Result                             |   2
- $2||$3                             |   3
+ $2||expr                           |   3
  Planner                            |   4
  Planner                            |   4
  select date $1 - interval $2       |   3

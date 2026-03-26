@@ -10,7 +10,7 @@ SELECT $1, $2 \bind 1 2 \g
 SELECT span_type, span_operation, parameters, lvl FROM peek_ordered_spans;
   span_type   | span_operation |                 parameters                 | lvl 
 --------------+----------------+--------------------------------------------+-----
- Select query | SELECT $3, $4  | {1,2,"SELECT $3, $4","ge source SubPlan'"} |   0
+ Select query | SELECT $1, $2  | {1,2,"SELECT $1, $2","ge source SubPlan'"} |   0
  Planner      | Planner        |                                            |   1
  ExecutorRun  | ExecutorRun    |                                            |   1
  Result       | Result         |                                            |   2
@@ -27,7 +27,7 @@ SELECT span_type, span_operation, parameters, lvl FROM peek_ordered_spans;
  TransactionBlock | TransactionBlock |            |   0
  Utility query    | BEGIN;           |            |   1
  ProcessUtility   | ProcessUtility   |            |   2
- Select query     | select $2        | {$1}       |   1
+ Select query     | select $1        | {$1}       |   1
  Utility query    | ROLLBACK;        |            |   0
  ProcessUtility   | ProcessUtility   |            |   1
 (6 rows)
@@ -70,11 +70,11 @@ SELECT span_type, span_operation, parameters, lvl FROM peek_ordered_spans;
  TransactionBlock | TransactionBlock |                          |   0
  Utility query    | BEGIN;           |                          |   1
  ProcessUtility   | ProcessUtility   |                          |   2
- Select query     | SELECT $2        | {1,$1}                   |   1
+ Select query     | SELECT $1        | {1,$1}                   |   1
  Planner          | Planner          |                          |   2
  ExecutorRun      | ExecutorRun      |                          |   2
  Result           | Result           |                          |   3
- Select query     | SELECT $3, $4    | {2,3,BEGIN;,"SELECT $2"} |   1
+ Select query     | SELECT $1, $2    | {2,3,BEGIN;,"SELECT $1"} |   1
  Planner          | Planner          |                          |   2
  ExecutorRun      | ExecutorRun      |                          |   2
  Result           | Result           |                          |   3
@@ -83,7 +83,7 @@ SELECT span_type, span_operation, parameters, lvl FROM peek_ordered_spans;
  TransactionBlock | TransactionBlock |                          |   0
  Utility query    | BEGIN;           |                          |   1
  ProcessUtility   | ProcessUtility   |                          |   2
- Select query     | SELECT $2        | {1,'}                    |   1
+ Select query     | SELECT $1        | {1,'}                    |   1
  Planner          | Planner          |                          |   2
  ExecutorRun      | ExecutorRun      |                          |   2
  Result           | Result           |                          |   3
@@ -126,7 +126,7 @@ SELECT span_type, span_operation, parameters, lvl FROM peek_ordered_spans;
  TransactionBlock | TransactionBlock  |                          |   0
  Utility query    | BEGIN;            |                          |   1
  ProcessUtility   | ProcessUtility    |                          |   2
- Select query     | SELECT $2         | {1,5}                    |   1
+ Select query     | SELECT $1         | {1,5}                    |   1
  Planner          | Planner           |                          |   2
  ExecutorRun      | ExecutorRun       |                          |   2
  Result           | Result            |                          |   3
@@ -134,7 +134,7 @@ SELECT span_type, span_operation, parameters, lvl FROM peek_ordered_spans;
  Planner          | Planner           |                          |   2
  ExecutorRun      | ExecutorRun       |                          |   2
  Result           | Result            |                          |   3
- Select query     | SELECT $3, $4     | {2,3,BEGIN;,"SELECT $2"} |   1
+ Select query     | SELECT $1, $2     | {2,3,BEGIN;,"SELECT $1"} |   1
  Planner          | Planner           |                          |   2
  ExecutorRun      | ExecutorRun       |                          |   2
  Result           | Result            |                          |   3
@@ -191,15 +191,15 @@ SELECT span_type, span_operation, parameters, lvl FROM peek_ordered_spans WHERE 
  TransactionBlock | TransactionBlock  |                                            |   0
  Utility query    | BEGIN;            |                                            |   1
  ProcessUtility   | ProcessUtility    |                                            |   2
- Select query     | SELECT $2         | {1,$1}                                     |   1
+ Select query     | SELECT $1         | {1,$1}                                     |   1
  Planner          | Planner           |                                            |   2
  ExecutorRun      | ExecutorRun       |                                            |   2
  Result           | Result            |                                            |   3
- Select query     | SELECT $3, $4     | {1,2,$1,$2}                                |   1
+ Select query     | SELECT $1, $2     | {1,2,$1,$2}                                |   1
  Planner          | Planner           |                                            |   2
  ExecutorRun      | ExecutorRun       |                                            |   2
  Result           | Result            |                                            |   3
- Select query     | SELECT $4, $5, $6 | {1,2,3,BEGIN;,"SELECT $2","SELECT $3, $4"} |   1
+ Select query     | SELECT $1, $2, $3 | {1,2,3,BEGIN;,"SELECT $1","SELECT $1, $2"} |   1
  Planner          | Planner           |                                            |   2
  ExecutorRun      | ExecutorRun       |                                            |   2
  Result           | Result            |                                            |   3
@@ -232,15 +232,15 @@ SELECT span_type, span_operation, parameters, lvl FROM peek_ordered_spans WHERE 
     span_type     |  span_operation   |                                            parameters                                             | lvl 
 ------------------+-------------------+---------------------------------------------------------------------------------------------------+-----
  TransactionBlock | TransactionBlock  |                                                                                                   |   0
- Select query     | SELECT $2         | {1,$1}                                                                                            |   1
+ Select query     | SELECT $1         | {1,$1}                                                                                            |   1
  Planner          | Planner           |                                                                                                   |   2
  ExecutorRun      | ExecutorRun       |                                                                                                   |   2
  Result           | Result            |                                                                                                   |   3
- Select query     | SELECT $3, $4     | {1,2,$1,$2}                                                                                       |   1
+ Select query     | SELECT $1, $2     | {1,2,$1,$2}                                                                                       |   1
  Planner          | Planner           |                                                                                                   |   2
  ExecutorRun      | ExecutorRun       |                                                                                                   |   2
  Result           | Result            |                                                                                                   |   3
- Select query     | SELECT $4, $5, $6 | {1,2,3,tpm),"ITH cte_basic AS MATERIALIZED (SELECT $1 a, $2 b)                                   +|   1
+ Select query     | SELECT $1, $2, $3 | {1,2,3,tpm),"ITH cte_basic AS MATERIALIZED (SELECT $1 a, $2 b)                                   +|   1
                   |                   | MERGE INTO m USING (select $3 k, $4 v offset $5) o ON m.k=o.k                                    +| 
                   |                   | WHEN MATCHED THEN UPDATE SET v = (SELECT b || $6 FROM cte_basic WHERE cte_basic.a = m.k LIMIT $7)+| 
                   |                   | WHEN NOT MATCHED THEN INSERT VALUES(o.k, o.v)","t val'"}                                          | 
@@ -280,11 +280,11 @@ SELECT span_type, span_operation, parameters, lvl FROM peek_ordered_spans WHERE 
     span_type     |  span_operation   |                                            parameters                                             | lvl 
 ------------------+-------------------+---------------------------------------------------------------------------------------------------+-----
  TransactionBlock | TransactionBlock  |                                                                                                   |   0
- Select query     | SELECT $2         | {1,$1}                                                                                            |   1
+ Select query     | SELECT $1         | {1,$1}                                                                                            |   1
  Planner          | Planner           |                                                                                                   |   2
  ExecutorRun      | ExecutorRun       |                                                                                                   |   2
  Result           | Result            |                                                                                                   |   3
- Select query     | SELECT $4, $5, $6 | {1,2,3,"S MATERIALIZED (SELECT $1 a, $2 b)                                                       +|   1
+ Select query     | SELECT $1, $2, $3 | {1,2,3,"S MATERIALIZED (SELECT $1 a, $2 b)                                                       +|   1
                   |                   | MERGE INTO m USING (select $3 k, $4 v offset $5) o ON m.k=o.k                                    +| 
                   |                   | WHEN MATCHED THEN UPDATE SET v = (SELECT b || $6 FROM cte_basic WHERE cte_basic.a = m.k LIMIT $7)+| 
                   |                   | WHEN NOT MATCHED THEN INSERT VALUES(o.k, o.v)","t val'",1}                                        | 
@@ -308,7 +308,7 @@ SELECT span_type, span_operation, parameters, lvl FROM peek_ordered_spans WHERE 
  TransactionBlock | TransactionBlock |                                                                                                   |   0
  Utility query    | BEGIN;           |                                                                                                   |   1
  ProcessUtility   | ProcessUtility   |                                                                                                   |   2
- Select query     | SELECT $2        | {1,"ERIALIZED (SELECT $1 a, $2 b)                                                                +|   1
+ Select query     | SELECT $1        | {1,"ERIALIZED (SELECT $1 a, $2 b)                                                                +|   1
                   |                  | MERGE INTO m USING (select $3 k, $4 v offset $5) o ON m.k=o.k                                    +| 
                   |                  | WHEN MATCHED THEN UPDATE SET v = (SELECT b || $6 FROM cte_basic WHERE cte_basic.a = m.k LIMIT $7)+| 
                   |                  | WHEN NOT MATCHED THEN INSERT VALUES(o.k, o.v)"}                                                   | 

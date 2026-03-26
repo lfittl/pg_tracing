@@ -193,6 +193,7 @@ parse_trace_context(Traceparent * traceparent, const char *trace_context_str,
 	return parse_traceparent_value(traceparent, traceparent_str);
 }
 
+#if (PG_VERSION_NUM < 190000)
 /*
  * comp_location: comparator for qsorting LocationLen structs by location
  */
@@ -264,10 +265,8 @@ fill_in_constant_lengths(const JumbleState *jstate, const char *query,
 							 &ScanKeywords,
 							 ScanKeywordTokens);
 
-#if (PG_VERSION_NUM < 190000)
 	/* we don't want to re-emit any escape string warnings */
 	yyextra.escape_string_warning = false;
-#endif
 
 	/* Search for each constant, in sequence */
 	for (i = 0; i < jstate->clocations_count; i++)
@@ -338,7 +337,63 @@ fill_in_constant_lengths(const JumbleState *jstate, const char *query,
 
 	scanner_finish(yyscanner);
 }
+#endif
 
+#if (PG_VERSION_NUM >= 190000)
+/*
+ * Normalise query using core's GenerateNormalizedQuery and extract parameters.
+ */
+const char *
+normalise_query_parameters(const SpanContext * span_context, Span * span,
+						   int *query_len_p)
+{
+	const char *sub_query;
+	int			query_loc = span_context->query->stmt_location;
+	int			query_len = span_context->query->stmt_len;
+	const JumbleState *jstate = span_context->jstate;
+	char	   *norm_query;
+	bool		extract_parameters = span_context->max_parameter_size > 0;
+
+	sub_query = CleanQuerytext(span_context->query_text, &query_loc, &query_len);
+	if (query_len == 0)
+		return "";
+
+	/* Use core's GenerateNormalizedQuery for normalization */
+	norm_query = GenerateNormalizedQuery(jstate, sub_query, query_loc, &query_len);
+
+	/* Extract parameter values if needed */
+	if (extract_parameters)
+	{
+		LocationLen *locs;
+
+		span->parameter_offset = span_context->parameters_buffer->len;
+
+		/* Use core's ComputeConstantLengths to get sorted locations with lengths */
+		locs = ComputeConstantLengths(jstate, sub_query, query_loc);
+
+		if (locs)
+		{
+			for (int i = 0; i < jstate->clocations_count; i++)
+			{
+				int			off = locs[i].location - query_loc;
+				int			tok_len = locs[i].length;
+
+				if (tok_len < 0)
+					continue;
+
+				if (append_str_to_parameters_buffer(sub_query + off, tok_len, true) == 0)
+					span->num_truncated_parameters++;
+				else
+					span->num_parameters++;
+			}
+			pfree(locs);
+		}
+	}
+
+	*query_len_p = query_len;
+	return norm_query;
+}
+#else
 /*
  * Normalise query: Comments are removed, Constants are replaced by $x, all tokens
  * are separated by a single space.
@@ -458,6 +513,7 @@ normalise_query_parameters(const SpanContext * span_context, Span * span,
 	*query_len_p = n_quer_loc;
 	return norm_query;
 }
+#endif
 
 /*
  * Normalise query: tokens will be separated by a single space

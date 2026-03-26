@@ -141,13 +141,13 @@ SELECT span_type, span_operation, lvl from peek_ordered_spans where trace_id='00
  Result            | Result                                                             |   3
  ExecutorFinish    | ExecutorFinish                                                     |   1
  Insert query      | INSERT INTO Employee_Audit (EmployeeId, LastName, EmpAdditionTime)+|   2
-                   |          VALUES($16.EmployeeId,$17.LastName,current_date)          | 
+                   |          VALUES(NEW.EmployeeId,NEW.LastName,current_date)          | 
  Planner           | Planner                                                            |   3
  ExecutorRun       | ExecutorRun                                                        |   3
  Insert            | Insert on employee_audit                                           |   4
  Result            | Result                                                             |   5
  Insert query      | INSERT INTO Employee_Audit (EmployeeId, LastName, EmpAdditionTime)+|   2
-                   |          VALUES($16.EmployeeId,$17.LastName,current_date)          | 
+                   |          VALUES(NEW.EmployeeId,NEW.LastName,current_date)          | 
  Planner           | Planner                                                            |   3
  ExecutorRun       | ExecutorRun                                                        |   3
  Insert            | Insert on employee_audit                                           |   4
@@ -265,7 +265,7 @@ SELECT trace_id, span_type, span_operation, lvl from peek_ordered_spans where tr
  00000000000000000000000000000004 | Insert         | Insert on enumtest_child                                                                                                                         |   2
  00000000000000000000000000000004 | Result         | Result                                                                                                                                           |   3
  00000000000000000000000000000004 | ExecutorFinish | ExecutorFinish                                                                                                                                   |   1
- 00000000000000000000000000000004 | Select query   | SELECT $2 FROM ONLY "public"."enumtest_parent" x WHERE "id"::pg_catalog.anyenum OPERATOR(pg_catalog.=) $3::pg_catalog.anyenum FOR KEY SHARE OF x |   2
+ 00000000000000000000000000000004 | Select query   | SELECT $2 FROM ONLY "public"."enumtest_parent" x WHERE "id"::pg_catalog.anyenum OPERATOR(pg_catalog.=) $1::pg_catalog.anyenum FOR KEY SHARE OF x |   2
  00000000000000000000000000000004 | Planner        | Planner                                                                                                                                          |   3
  00000000000000000000000000000004 | ExecutorRun    | ExecutorRun                                                                                                                                      |   3
  00000000000000000000000000000004 | LockRows       | LockRows                                                                                                                                         |   4
@@ -295,7 +295,7 @@ SELECT trace_id, span_type, span_operation, lvl from peek_ordered_spans where tr
  00000000000000000000000000000005 | ExecutorRun       | ExecutorRun                                                              |   3
  00000000000000000000000000000005 | Insert            | Insert on copydml_test                                                   |   4
  00000000000000000000000000000005 | Result            | Result                                                                   |   5
- 00000000000000000000000000000005 | Select query      | $1 in ($2, 'UPDATE')                                                     |   4
+ 00000000000000000000000000000005 | Select query      | $1 in ($2 /*, ... */)                                                    |   4
  00000000000000000000000000000005 | Planner           | Planner                                                                  |   5
  00000000000000000000000000000005 | TransactionCommit | TransactionCommit                                                        |   0
 (10 rows)
@@ -310,12 +310,12 @@ SELECT trace_id, span_type, span_operation, lvl from peek_ordered_spans where tr
 (2 rows)
 
 SELECT trace_id, span_type, span_operation, lvl from peek_ordered_spans where trace_id='fed00000000000000000000000000006';
-             trace_id             |   span_type    |                    span_operation                    | lvl 
-----------------------------------+----------------+------------------------------------------------------+-----
- fed00000000000000000000000000006 | Utility query  | explain INSERT INTO before_trigger_table VALUES($1)  |   0
- fed00000000000000000000000000006 | ProcessUtility | ProcessUtility                                       |   1
- fed00000000000000000000000000006 | Insert query   | explain INSERT INTO before_trigger_table VALUES($1); |   2
- fed00000000000000000000000000006 | Planner        | Planner                                              |   3
+             trace_id             |   span_type    |                                                                   span_operation                                                                   | lvl 
+----------------------------------+----------------+----------------------------------------------------------------------------------------------------------------------------------------------------+-----
+ fed00000000000000000000000000006 | Utility query  | explain INSERT INTO before_trigger_table VALUES($1)                                                                                                |   0
+ fed00000000000000000000000000006 | ProcessUtility | ProcessUtility                                                                                                                                     |   1
+ fed00000000000000000000000000006 | Insert query   | /*dddbs='postgres.db',traceparent='00-fed00000000000000000000000000006-0000000000000003-01'*/ explain INSERT INTO before_trigger_table VALUES($1); |   2
+ fed00000000000000000000000000006 | Planner        | Planner                                                                                                                                            |   3
 (4 rows)
 
 -- Cleanup
