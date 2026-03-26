@@ -193,6 +193,7 @@ parse_trace_context(Traceparent * traceparent, const char *trace_context_str,
 	return parse_traceparent_value(traceparent, traceparent_str);
 }
 
+#if (PG_VERSION_NUM < 190000)
 /*
  * comp_location: comparator for qsorting LocationLen structs by location
  */
@@ -214,32 +215,15 @@ comp_location(const void *a, const void *b)
  * Given a valid SQL string and an array of constant-location records,
  * fill in the textual lengths of those constants.
  *
- * The constants may use any allowed constant syntax, such as float literals,
- * bit-strings, single-quoted strings and dollar-quoted strings.  This is
- * accomplished by using the public API for the core scanner.
+ * This is a copy of the core ComputeConstantLengths function which is only
+ * available starting with Postgres 19.
  *
- * It is the caller's job to ensure that the string is a valid SQL statement
- * with constants at the indicated locations.  Since in practice the string
- * has already been parsed, and the locations that the caller provides will
- * have originated from within the authoritative parser, this should not be
- * a problem.
- *
- * Duplicate constant pointers are possible, and will have their lengths
- * marked as '-1', so that they are later ignored.  (Actually, we assume the
- * lengths were initialized as -1 to start with, and don't change them here.)
- *
- * If query_loc > 0, then "query" has been advanced by that much compared to
- * the original string start, so we need to translate the provided locations
- * to compensate.  (This lets us avoid re-scanning statements before the one
- * of interest, so it's worth doing.)
- *
- * N.B. There is an assumption that a '-' character at a Const location begins
- * a negative numeric constant.  This precludes there ever being another
- * reason for a constant to start with a '-'.
+ * Returns a palloc'd copy of the LocationLen array with lengths filled in,
+ * sorted by location.  Returns NULL if there are no constants.
  */
-static void
-fill_in_constant_lengths(const JumbleState *jstate, const char *query,
-						 int query_loc, int *sub_query_loc)
+static LocationLen *
+ComputeConstantLengths(const JumbleState *jstate, const char *query,
+					   int query_loc)
 {
 	LocationLen *locs;
 	core_yyscan_t yyscanner;
@@ -248,6 +232,9 @@ fill_in_constant_lengths(const JumbleState *jstate, const char *query,
 	YYLTYPE		yylloc;
 	int			last_loc = -1;
 	int			i;
+
+	if (jstate->clocations_count == 0)
+		return NULL;
 
 	/*
 	 * Sort the records by location so that we can process them in order while
@@ -264,10 +251,8 @@ fill_in_constant_lengths(const JumbleState *jstate, const char *query,
 							 &ScanKeywords,
 							 ScanKeywordTokens);
 
-#if (PG_VERSION_NUM < 190000)
 	/* we don't want to re-emit any escape string warnings */
 	yyextra.escape_string_warning = false;
-#endif
 
 	/* Search for each constant, in sequence */
 	for (i = 0; i < jstate->clocations_count; i++)
@@ -291,9 +276,6 @@ fill_in_constant_lengths(const JumbleState *jstate, const char *query,
 			/* We should not hit end-of-string, but if we do, behave sanely */
 			if (tok == 0)
 				break;			/* out of inner for-loop */
-
-			if (*sub_query_loc == -1)
-				*sub_query_loc = yylloc;
 
 			/*
 			 * We should find the token position exactly, but if we somehow
@@ -337,7 +319,10 @@ fill_in_constant_lengths(const JumbleState *jstate, const char *query,
 	}
 
 	scanner_finish(yyscanner);
+
+	return locs;
 }
+#endif
 
 /*
  * Normalise query: Comments are removed, Constants are replaced by $x, all tokens
@@ -355,8 +340,9 @@ normalise_query_parameters(const SpanContext * span_context, Span * span,
 															 * complete query_text */
 	const JumbleState *jstate = span_context->jstate;
 	char	   *norm_query;
+	LocationLen *locs;
 	int			i,
-				sub_query_loc = -1, /* Location in the confined sub query */
+				sub_query_loc = 0,	/* Location in the confined sub query */
 				norm_query_buflen,	/* Space allowed for norm_query */
 				len_to_wrt,		/* Length (in bytes) to write */
 				n_quer_loc = 0; /* Normalized query byte location */
@@ -376,7 +362,7 @@ normalise_query_parameters(const SpanContext * span_context, Span * span,
 	 * Get constants' lengths (core system only gives us locations).  Note
 	 * this also ensures the items are sorted by location.
 	 */
-	fill_in_constant_lengths(jstate, sub_query, query_loc, &sub_query_loc);
+	locs = ComputeConstantLengths(jstate, sub_query, query_loc);
 
 	/*
 	 * Save the current position in parameters buffer for the eventual
@@ -398,20 +384,16 @@ normalise_query_parameters(const SpanContext * span_context, Span * span,
 	/* Allocate result buffer */
 	norm_query = palloc(norm_query_buflen + 1);
 
-	if (jstate->clocations_count > 1)
-		qsort(jstate->clocations, jstate->clocations_count,
-			  sizeof(LocationLen), comp_location);
-
 	for (i = 0; i < jstate->clocations_count; i++)
 	{
 		int			off,		/* Offset from start for cur tok */
 					tok_len;	/* Length (in bytes) of that tok */
 
-		off = jstate->clocations[i].location;
+		off = locs[i].location;
 		/* Adjust recorded location if we're dealing with partial string */
 		off -= query_loc;
 
-		tok_len = jstate->clocations[i].length;
+		tok_len = locs[i].length;
 
 		if (tok_len < 0)
 			continue;			/* ignore any duplicates */
@@ -441,6 +423,10 @@ normalise_query_parameters(const SpanContext * span_context, Span * span,
 
 		sub_query_loc = off + tok_len;
 	}
+
+	/* Clean up */
+	if (locs)
+		pfree(locs);
 
 	/*
 	 * We've copied up until the last ignorable constant.  Copy over the
